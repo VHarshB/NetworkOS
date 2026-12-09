@@ -19,60 +19,26 @@ function metalPaint(ctx, face) {
   return gradient;
 }
 
-// A perpendicular gradient keeps a consistent profile as the ribbon turns.
-function acrossRibbon(ctx, [a, b, c, d]) {
+function stripePaint(ctx, face) {
+  const [a, b, c, d] = face.points;
+  // Keep the gradient perpendicular to the strip, even on foreshortened faces.
   const dx = b[0] + c[0] - a[0] - d[0], dy = b[1] + c[1] - a[1] - d[1];
   const length = Math.hypot(dx, dy) || 1;
   const nx = -dy / length, ny = dx / length;
   const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
   const width = ((c[0] + d[0]) / 2 - x) * nx + ((c[1] + d[1]) / 2 - y) * ny;
-  return Math.abs(width) >= .25 ? ctx.createLinearGradient(x, y, x + nx * width, y + ny * width) : null;
-}
+  if (Math.abs(width) < .25) return rgb(face.glowColor);
 
-function stripePaint(ctx, face) {
-  const gradient = acrossRibbon(ctx, face.points);
+  const gradient = ctx.createLinearGradient(x, y, x + nx * width, y + ny * width);
   const glow = rgb(face.glowColor);
-  if (!gradient) return glow;
-
   const ember = rgb(face.emberColor);
   gradient.addColorStop(0, rgb(face.startColor));
-  gradient.addColorStop(.24, rgb(face.haloColor));
-  gradient.addColorStop(.39, ember);
-  gradient.addColorStop(.48, glow);
-  gradient.addColorStop(.52, glow);
-  gradient.addColorStop(.61, ember);
-  gradient.addColorStop(.76, rgb(face.haloColor));
+  gradient.addColorStop(.16, ember);
+  gradient.addColorStop(.44, glow);
+  gradient.addColorStop(.57, glow);
+  gradient.addColorStop(.84, ember);
   gradient.addColorStop(1, rgb(face.endColor));
   return gradient;
-}
-
-function bevelPaint(ctx, face) {
-  const gradient = acrossRibbon(ctx, face.points);
-  if (!gradient) return rgb(face.color);
-
-  const { bodyFirst, root, shoulder, edge } = face.bevel;
-  gradient.addColorStop(bodyFirst ? 0 : 1, rgb(root));
-  gradient.addColorStop(bodyFirst ? .57 : .43, rgb(shoulder));
-  gradient.addColorStop(bodyFirst ? 1 : 0, rgb(edge));
-  return gradient;
-}
-
-function reflectEdgeLight(ctx, face) {
-  const gradient = acrossRibbon(ctx, face.points);
-  if (!gradient) return;
-
-  // Red reflections fade across the metal instead of ending at the bevel.
-  const grazing = 1 - Math.abs(face.normal[2]);
-  const bias = face.normal[0] * .13;
-  const reflection = .20 + .23 * grazing;
-  gradient.addColorStop(0, 'rgba(255,35,58,' + (reflection + bias) + ')');
-  gradient.addColorStop(.12, 'rgba(228,37,65,' + ((reflection + bias) * .42) + ')');
-  gradient.addColorStop(.36, 'rgba(228,37,65,0)');
-  gradient.addColorStop(.64, 'rgba(228,37,65,0)');
-  gradient.addColorStop(.88, 'rgba(228,37,65,' + ((reflection - bias) * .42) + ')');
-  gradient.addColorStop(1, 'rgba(255,35,58,' + (reflection - bias) + ')');
-  ctx.fillStyle = gradient;
-  ctx.fill();
 }
 
 function shadeFog(densityField, lightField, output) {
@@ -174,10 +140,10 @@ function createRibbonAtmosphere(cloudSource, invalidate) {
       cloudField.restore();
     };
     drawLayer(width * .068 * Math.sin(phase), height * .05 * Math.cos(phase * 1.12),
-      .065 * Math.sin(phase * .82), 1.18, .48);
+      .065 * Math.sin(phase * .82), 1.18, .65);
     // The inverted layer brings dense billows down over the top of the ribbon.
     drawLayer(-width * .10 * Math.sin(1.2 + phase * .79), -height * .03 + height * .071 * Math.sin(phase * 1.14),
-      -.10 * Math.cos(1.2 + phase), 1.24, .26, -1);
+      -.10 * Math.cos(1.2 + phase), 1.24, .36, -1);
   }
 
   return (ctx, width, height, time) => {
@@ -224,15 +190,14 @@ function createRibbonAtmosphere(cloudSource, invalidate) {
       }
     }
     mask.putImageData(image, 0, 0);
-    redLight.putImageData(redPixels, 0, 0);
 
     bloom.clearRect(0, 0, w, h);
-    bloom.globalAlpha = .76;
-    bloom.filter = 'blur(.85px)';
+    bloom.globalAlpha = .92;
+    bloom.filter = 'blur(.95px)';
     bloom.drawImage(mask.canvas, 0, 0);
-    bloom.globalAlpha = .78;
-    bloom.filter = 'blur(3.6px)';
-    bloom.drawImage(redLight.canvas, 0, 0);
+    bloom.globalAlpha = .77;
+    bloom.filter = 'blur(3.8px)';
+    bloom.drawImage(mask.canvas, 0, 0);
 
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
@@ -240,6 +205,7 @@ function createRibbonAtmosphere(cloudSource, invalidate) {
     if (cloudsMeasured) {
       paintCloudField(w, h, time);
       // Keep the blue bevel bloom on the ribbon, and scatter only the red emission through the fog.
+      redLight.putImageData(redPixels, 0, 0);
       scatter.globalCompositeOperation = 'copy';
       scatter.filter = 'blur(3.4px)';
       scatter.drawImage(redLight.canvas, 0, 0);
@@ -290,7 +256,7 @@ export function mountEnvironment(canvas, canHover = () => true, cloudSource = '.
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    faces = geometry(width < 900 ? 144 : 232);
+    faces = geometry(width < 900 ? 128 : 192);
     invalid = true;
     request();
   }
@@ -313,23 +279,28 @@ export function mountEnvironment(canvas, canHover = () => true, cloudSource = '.
       ctx.lineTo(c[0], c[1]);
       ctx.lineTo(d[0], d[1]);
       ctx.closePath();
-      let paintStyle;
-      if (face.glowColor) paintStyle = stripePaint(ctx, face);
-      else if (face.bevel) paintStyle = bevelPaint(ctx, face);
-      else paintStyle = metalPaint(ctx, face);
+      const paintStyle = face.glowColor
+        ? stripePaint(ctx, face)
+        : metalPaint(ctx, face);
       ctx.fillStyle = ctx.strokeStyle = paintStyle;
-      ctx.lineWidth = .48;
+      ctx.lineWidth = .65;
       ctx.fill();
       ctx.stroke();
 
-      if (face.side === 0 || face.side === 4) reflectEdgeLight(ctx, face);
-      if ((face.side === 1 || face.side === 5) && face.normal[2] > .04) {
-        const light = .18 + .32 * (1 - face.normal[2]);
+      if (face.normal[2] > .05 && face.side === 1) {
         ctx.beginPath();
         ctx.moveTo(a[0], a[1]);
         ctx.lineTo(b[0], b[1]);
-        ctx.strokeStyle = 'rgba(129,203,255,' + light + ')';
-        ctx.lineWidth = .70;
+        ctx.strokeStyle = 'rgba(139,218,255,.30)';
+        ctx.lineWidth = .65;
+        ctx.stroke();
+      }
+      if (face.normal[2] > .25 && face.side === 4 && face.index % 12 === 0) {
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(d[0], d[1]);
+        ctx.strokeStyle = 'rgba(7,26,48,.18)';
+        ctx.lineWidth = .6;
         ctx.stroke();
       }
     }
