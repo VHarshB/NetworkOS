@@ -30,11 +30,36 @@ export function geometry(segments=180){
   }
   return faces;
 }
-export function rotate(v,yaw,pitch,roll=-.28){let [x,y,z]=v;[x,y]=[x*Math.cos(roll)-y*Math.sin(roll),x*Math.sin(roll)+y*Math.cos(roll)];[x,z]=[x*Math.cos(yaw)+z*Math.sin(yaw),-x*Math.sin(yaw)+z*Math.cos(yaw)];[y,z]=[y*Math.cos(pitch)-z*Math.sin(pitch),y*Math.sin(pitch)+z*Math.cos(pitch)];return [x,y,z];}
-const materials=[[84,137,177],[104,176,224],[18,54,83],[29,74,108],[236,48,56]];
+function rotation(yaw,pitch,roll){
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const cr=Math.cos(roll),sr=Math.sin(roll);
+  return ([x,y,z])=>{
+    const across=x*cr-y*sr;
+    const up=x*sr+y*cr;
+    const depth=-across*sy+z*cy;
+    return [across*cy+z*sy,up*cp-depth*sp,up*sp+depth*cp];
+  };
+}
+export function rotate(v,yaw,pitch,roll=-.28){
+  return rotation(yaw,pitch,roll)(v);
+}
+
+const materials=[[63,106,148],[88,143,187],[25,49,78],[28,53,85],[236,48,56]];
 const key=unit([-3,5,7]),fill=unit([4,-3,2]),half=unit(add(key,[0,0,1]));
-const specularStrength=[95,40,95,95,45];
-export function shade(n,material,z){const a=materials[material],diff=Math.max(0,dot(n,key)),rim=Math.pow(1-Math.abs(n[2]),2),spec=Math.pow(Math.max(0,dot(n,half)),28),back=Math.max(0,dot(n,fill));const light=.44+diff*.74+back*.16+rim*.12;const color=a.map((v,i)=>Math.round(clamp(v*light+spec*specularStrength[material]+z*2+(i===2?5:0),0,255)));return material===1?mixColor(color,[104,187,241],.34):color;}
+const specularStrength=[86,57,66,66,45];
+const coolSpecular=[.52,.79,1];
+
+export function shade(normal,material,depth){
+  const diffuse=Math.max(0,dot(normal,key));
+  const fillLight=Math.max(0,dot(normal,fill));
+  const rim=(1-Math.abs(normal[2]))**2;
+  const shine=Math.max(0,dot(normal,half))**17*specularStrength[material];
+  const light=.30+diffuse*.69+fillLight*.20+rim*.12;
+  const color=materials[material].map((channel,i)=>
+    Math.round(clamp(channel*light+shine*coolSpecular[i]+depth*2,0,255))
+  );
+  return material===1?mixColor(color,[105,170,222],.31):color;
+}
 function mixColor(from,to,amount){
   return from.map((value,i)=>Math.round(value+(to[i]-value)*amount));
 }
@@ -45,13 +70,23 @@ export function projectScene(faces,{width,height,yaw=.42,pitch=-.22,scale=1,cx=.
     const perspective=8/(8-point[2]);
     return [width*cx+point[0]*size*perspective,height*cy-point[1]*size*perspective,point[2]];
   };
+  const transform=rotation(yaw,pitch,-.28);
+  const vertices=new Map();
+  function projectVertex(vertex){
+    let point=vertices.get(vertex);
+    if(!point){
+      point=project(transform(vertex));
+      vertices.set(vertex,point);
+    }
+    return point;
+  }
+
   const projected=faces.map(face=>{
-    const points=face.points.map(point=>rotate(point,yaw,pitch));
-    const normal=rotate(face.n,yaw,pitch);
+    const points=face.points.map(projectVertex);
+    const normal=transform(face.n);
     const depth=points.reduce((total,point)=>total+point[2],0)/4;
     const color=shade(normal,sectionMaterial[face.side],depth);
-    return {points:points.map(project),depth,normal,color,material:face.material,
-      index:face.index,side:face.side};
+    return {points,depth,normal,color,material:face.material,index:face.index,side:face.side};
   });
 
   const faceCount=projected.length;
@@ -63,8 +98,22 @@ export function projectScene(faces,{width,height,yaw=.42,pitch=-.22,scale=1,cx=.
       const glint=Math.pow(Math.max(0,dot(face.normal,half)),8);
       face.startColor=projected[i-1].color;
       face.endColor=projected[i+1].color;
-      face.emberColor=mixColor(litRed,[240,0,17],.94);
-      face.glowColor=mixColor([255,12,27],[255,35,44],glint);
+      face.emberColor=mixColor(litRed,[224,13,35],.89);
+      face.haloColor=mixColor(face.color,[234,32,58],.28);
+      face.glowColor=mixColor([255,34,49],[255,85,96],glint);
+    }else if(sectionMaterial[face.side]===1){
+      const bodyFirst=face.side===1||face.side===5;
+      const body=projected[i-face.side+(face.side<3||face.side===7?0:4)];
+      const emitter=projected[bodyFirst?i+1:i-1];
+      const glint=Math.max(0,dot(face.normal,key))**2;
+      face.bevel={
+        bodyFirst,
+        root:mixColor(body.color,face.color,.12),
+        shoulder:mixColor(face.color,[120,184,233],.18+.42*glint),
+        edge:mixColor(face.color,emitter.color,.55)
+      };
+      face.startColor=face.color;
+      face.endColor=face.color;
     }else{
       const prev=projected[(i-sides+faceCount)%faceCount];
       const next=projected[(i+sides)%faceCount];
