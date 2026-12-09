@@ -1,0 +1,333 @@
+import { clamp, geometry, projectScene } from './scene-geometry.js';
+
+const fullTurn = Math.PI * 2;
+const rotationSpeed = .13;
+const frameInterval = 1000 / 30;
+
+function rgb(color) {
+  return 'rgb(' + color.join(',') + ')';
+}
+
+function metalPaint(ctx, face) {
+  const [a, b, c, d] = face.points;
+  const gradient = ctx.createLinearGradient(
+    (a[0] + d[0]) / 2, (a[1] + d[1]) / 2,
+    (b[0] + c[0]) / 2, (b[1] + c[1]) / 2
+  );
+  gradient.addColorStop(0, rgb(face.startColor));
+  gradient.addColorStop(1, rgb(face.endColor));
+  return gradient;
+}
+
+function stripePaint(ctx, face) {
+  const [a, b, c, d] = face.points;
+  // Keep the gradient perpendicular to the strip, even on foreshortened faces.
+  const dx = b[0] + c[0] - a[0] - d[0], dy = b[1] + c[1] - a[1] - d[1];
+  const length = Math.hypot(dx, dy) || 1;
+  const nx = -dy / length, ny = dx / length;
+  const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
+  const width = ((c[0] + d[0]) / 2 - x) * nx + ((c[1] + d[1]) / 2 - y) * ny;
+  if (Math.abs(width) < .25) return rgb(face.glowColor);
+
+  const gradient = ctx.createLinearGradient(x, y, x + nx * width, y + ny * width);
+  const glow = rgb(face.glowColor);
+  const ember = rgb(face.emberColor);
+  gradient.addColorStop(0, rgb(face.startColor));
+  gradient.addColorStop(.16, ember);
+  gradient.addColorStop(.44, glow);
+  gradient.addColorStop(.57, glow);
+  gradient.addColorStop(.84, ember);
+  gradient.addColorStop(1, rgb(face.endColor));
+  return gradient;
+}
+
+function createRibbonAtmosphere(cloudSource, invalidate) {
+  const mask = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const bloom = document.createElement('canvas').getContext('2d');
+  const clouds = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const cloudField = document.createElement('canvas').getContext('2d');
+  const scatter = document.createElement('canvas').getContext('2d');
+  if (!mask || !bloom || !clouds || !cloudField || !scatter) return () => {};
+
+  const texture = new Image();
+  let cloudReady = false;
+  let cloudsMeasured = false;
+  texture.addEventListener('load', () => {
+    cloudReady = true;
+    invalidate();
+  });
+  texture.src = cloudSource;
+
+  function measureClouds(width, height) {
+    const scale = Math.max(width / texture.naturalWidth, height / texture.naturalHeight);
+    const w = texture.naturalWidth * scale, h = texture.naturalHeight * scale;
+    clouds.drawImage(texture, (width - w) / 2, (height - h) / 2, w, h);
+    const image = clouds.getImageData(0, 0, width, height);
+    const pixels = image.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const density = clamp((pixels[i + 2] - 10) / 113, 0, 1);
+      pixels[i] = 5 + density * 32;
+      pixels[i + 1] = 11 + density * 45;
+      pixels[i + 2] = 18 + density * 60;
+      pixels[i + 3] = 255 * (1 - Math.exp(-.98 * density));
+    }
+    clouds.putImageData(image, 0, 0);
+    cloudsMeasured = true;
+  }
+
+  function paintCloudField(width, height, time) {
+    cloudField.clearRect(0, 0, width, height);
+
+    // Two passes of the same density texture move on different arcs.
+    const phase = time * .23;
+    const drawLayer = (x, y, angle, zoom, opacity, flipY = 1) => {
+      cloudField.save();
+      cloudField.globalAlpha = opacity;
+      cloudField.translate(width / 2 + x, height / 2 + y);
+      cloudField.rotate(angle);
+      cloudField.scale(zoom, zoom * flipY);
+      cloudField.drawImage(clouds.canvas, -width / 2, -height / 2);
+      cloudField.restore();
+    };
+    drawLayer(width * .068 * Math.sin(phase), height * .05 * Math.cos(phase * 1.12),
+      .065 * Math.sin(phase * .82), 1.18, .65);
+    // The inverted layer brings dense billows down over the top of the ribbon.
+    drawLayer(-width * .10 * Math.sin(1.2 + phase * .79), -height * .03 + height * .071 * Math.sin(phase * 1.14),
+      -.10 * Math.cos(1.2 + phase), 1.24, .36, -1);
+  }
+
+  return (ctx, width, height, time) => {
+    const w = Math.max(1, Math.round(width * .28));
+    const h = Math.max(1, Math.round(height * .28));
+    if (mask.canvas.width !== w || mask.canvas.height !== h || (cloudReady && !cloudsMeasured)) {
+      for (const layer of [mask, bloom, clouds, cloudField, scatter]) {
+        layer.canvas.width = w;
+        layer.canvas.height = h;
+      }
+      if (cloudReady) measureClouds(w, h);
+    }
+
+    // Extract the visible neon and bevel highlights after depth sorting.
+    mask.globalCompositeOperation = 'copy';
+    mask.drawImage(ctx.canvas, 0, 0, w, h);
+    const image = mask.getImageData(0, 0, w, h);
+    const pixels = image.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2];
+      const warmth = red - Math.max(green, blue);
+      if (warmth > 24) {
+        const emission = clamp((warmth - 24) / 82, 0, 1) * clamp((red - 95) / 135, 0, 1);
+        pixels[i] = 255;
+        pixels[i + 1] = 3 + green * .10;
+        pixels[i + 2] = 16 + blue * .15;
+        pixels[i + 3] *= emission;
+      } else {
+        const emission = .56 * clamp((blue - 181) / 64, 0, 1) * clamp((green - red - 49) / 36, 0, 1);
+        pixels[i] = 89;
+        pixels[i + 1] = 179;
+        pixels[i + 2] = 255;
+        pixels[i + 3] *= emission;
+      }
+    }
+    mask.putImageData(image, 0, 0);
+
+    bloom.clearRect(0, 0, w, h);
+    bloom.globalAlpha = .92;
+    bloom.filter = 'blur(.95px)';
+    bloom.drawImage(mask.canvas, 0, 0);
+    bloom.globalAlpha = .77;
+    bloom.filter = 'blur(3.8px)';
+    bloom.drawImage(mask.canvas, 0, 0);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.drawImage(bloom.canvas, 0, 0, width, height);
+    if (cloudsMeasured) {
+      paintCloudField(w, h, time);
+      // The foreground cloud partly absorbs the light and scatters it through the wisps.
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(cloudField.canvas, 0, 0, width, height);
+      scatter.globalCompositeOperation = 'copy';
+      scatter.filter = 'blur(2.8px)';
+      scatter.drawImage(bloom.canvas, 0, 0);
+      scatter.globalCompositeOperation = 'lighter';
+      scatter.globalAlpha = .72;
+      scatter.filter = 'blur(7px)';
+      scatter.drawImage(bloom.canvas, 0, 0);
+      scatter.globalAlpha = 1;
+      scatter.globalCompositeOperation = 'destination-in';
+      scatter.filter = 'none';
+      scatter.drawImage(cloudField.canvas, 0, 0);
+      ctx.drawImage(scatter.canvas, 0, 0, width, height);
+      // A fraction of the direct light transmits through the front fog.
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = .30;
+      ctx.drawImage(bloom.canvas, 0, 0, width, height);
+    }
+    ctx.restore();
+  };
+}
+
+// One continuous 3D stage, mounted outside the router.
+export function mountEnvironment(canvas, canHover = () => true, cloudSource = './assets/ribbon-clouds.webp') {
+  const ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) {
+    canvas.hidden = true;
+    return { setMode() {} };
+  }
+
+  const stage = canvas.parentElement;
+  stage.classList.add('rendered');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let mode = 'landing', layout = 0, atmosphereTime = 0;
+  let yaw = .4, pitch = -.18, pendingYaw = 0, targetPitch = pitch;
+  let width = 0, height = 0, faces = [];
+  let pointer = null, frame = 0, last = null, invalid = true, drawable = true;
+  const paintAtmosphere = createRibbonAtmosphere(cloudSource, () => {
+    invalid = true;
+    request();
+  });
+
+  function measure() {
+    const rect = canvas.getBoundingClientRect();
+    width = rect.width;
+    height = rect.height;
+    if (!width || !height) return;
+    const dpr = Math.min(devicePixelRatio || 1, 1.6, Math.sqrt(3500000 / (width * height)));
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    faces = geometry(width < 900 ? 128 : 192);
+    invalid = true;
+    request();
+  }
+
+  function paint() {
+    ctx.clearRect(0, 0, width, height);
+    const mobile = width < 900;
+    const blend = (landing, workspace) => landing + (workspace - landing) * layout;
+    const scene = projectScene(faces, {
+      width, height, yaw, pitch,
+      scale: mobile ? blend(.91, .85) : blend(1.02, 1.28),
+      cx: mobile ? blend(.57, .80) : blend(.77, .91),
+      cy: mobile ? blend(.37, .43) : blend(.53, .43)
+    });
+    for (const face of scene) {
+      const [a, b, c, d] = face.points;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.lineTo(c[0], c[1]);
+      ctx.lineTo(d[0], d[1]);
+      ctx.closePath();
+      const paintStyle = face.glowColor
+        ? stripePaint(ctx, face)
+        : metalPaint(ctx, face);
+      ctx.fillStyle = ctx.strokeStyle = paintStyle;
+      ctx.lineWidth = .65;
+      ctx.fill();
+      ctx.stroke();
+
+      if (face.normal[2] > .05 && face.side === 1) {
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+        ctx.strokeStyle = 'rgba(139,218,255,.30)';
+        ctx.lineWidth = .65;
+        ctx.stroke();
+      }
+      if (face.normal[2] > .25 && face.side === 4 && face.index % 12 === 0) {
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(d[0], d[1]);
+        ctx.strokeStyle = 'rgba(7,26,48,.18)';
+        ctx.lineWidth = .6;
+        ctx.stroke();
+      }
+    }
+    paintAtmosphere(ctx, width, height, atmosphereTime);
+  }
+
+  function request() {
+    if (!frame && drawable && !document.hidden && width && height) frame = requestAnimationFrame(tick);
+  }
+
+  function tick(time) {
+    frame = 0;
+    if (document.hidden || !drawable || !width || !height) return;
+
+    const rotating = !motion.matches;
+    const elapsed = last === null ? 0 : time - last;
+    if (rotating && !invalid && elapsed < frameInterval - 2) {
+      request();
+      return;
+    }
+    last = time;
+    if (mode !== 'landing' || !canHover()) pointer = null;
+    const targetLayout = mode === 'landing' ? 0 : 1;
+    if (rotating) {
+      const seconds = Math.min(elapsed / 1000, .15);
+      atmosphereTime += seconds;
+      const ease = -Math.expm1(-6.5 * seconds);
+      const steering = pendingYaw * ease;
+      yaw = (yaw + rotationSpeed * seconds + steering) % fullTurn;
+      pendingYaw -= steering;
+      pitch += (targetPitch - pitch) * ease;
+      layout += (targetLayout - layout) * ease;
+    } else {
+      layout = targetLayout;
+    }
+    if (rotating || invalid) paint();
+    invalid = false;
+    if (rotating) request();
+  }
+
+  window.addEventListener('pointermove', event => {
+    if (mode !== 'landing' || !width || !height || !canHover() || motion.matches || event.pointerType === 'touch') return;
+    if (pointer) {
+      pendingYaw = clamp(pendingYaw + (event.clientX - pointer.x) / width * .85, -.55, .55);
+      targetPitch = clamp(targetPitch + (event.clientY - pointer.y) / height * .60, -.46, .10);
+    }
+    pointer = { x: event.clientX, y: event.clientY };
+  }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { pointer = null; });
+  motion.addEventListener('change', () => {
+    pointer = null;
+    pendingYaw = 0;
+    targetPitch = pitch;
+    last = null;
+    invalid = true;
+    request();
+  });
+  document.addEventListener('visibilitychange', () => {
+    last = null;
+    pointer = null;
+    if (!document.hidden) {
+      invalid = true;
+      request();
+    }
+  });
+  canvas.addEventListener('contextlost', () => {
+    drawable = false;
+    canvas.hidden = true;
+    stage.classList.remove('rendered');
+  });
+  canvas.addEventListener('contextrestored', () => {
+    drawable = true;
+    last = null;
+    canvas.hidden = false;
+    stage.classList.add('rendered');
+    measure();
+  });
+  new ResizeObserver(measure).observe(canvas);
+  measure();
+  return {
+    setMode(next) {
+      if (mode === next) return;
+      mode = next;
+      pointer = null;
+      invalid = true;
+      request();
+    }
+  };
+}

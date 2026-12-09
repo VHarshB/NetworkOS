@@ -1,0 +1,1 @@
+import fs from 'node:fs/promises';await fs.rm('dist',{recursive:true,force:true});await fs.mkdir('dist',{recursive:true});await fs.cp('web','dist/web',{recursive:true});await fs.cp('extension','dist/extension',{recursive:true});await fs.cp('web/core','dist/extension/core',{recursive:true});console.log('Built dist/web and dist/extension.');

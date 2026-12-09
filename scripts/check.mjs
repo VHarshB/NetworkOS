@@ -1,0 +1,2 @@
+import fs from 'node:fs/promises';import path from 'node:path';import {spawnSync} from 'node:child_process';
+let n=0;async function walk(dir){for(const f of await fs.readdir(dir,{withFileTypes:true})){const p=path.join(dir,f.name);if(f.isDirectory()){if(!['dist','node_modules','.git'].includes(f.name))await walk(p);}else if(/\.(js|mjs)$/.test(p)){const r=spawnSync(process.execPath,['--check',p],{stdio:'inherit'});if(r.status!==0)process.exit(1);n++;}}}await walk('.');console.log(`${n} JavaScript files passed syntax check.`);

@@ -1,0 +1,308 @@
+
+> networkos@0.4.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: mock local AI adapter: exact consent fields, valid output, malformed output, persistent cap across restart
+ok 1 - mock local AI adapter: exact consent fields, valid output, malformed output, persistent cap across restart
+  ---
+  duration_ms: 307.136189
+  type: 'test'
+  ...
+# Subtest: CSV multiline quoted values, BOM and escaped quotes
+ok 2 - CSV multiline quoted values, BOM and escaped quotes
+  ---
+  duration_ms: 1.724536
+  type: 'test'
+  ...
+# Subtest: CSV malformed quoting rejected
+ok 3 - CSV malformed quoting rejected
+  ---
+  duration_ms: 0.331032
+  type: 'test'
+  ...
+# Subtest: profile URL strict host, protocol and canonicalization
+ok 4 - profile URL strict host, protocol and canonicalization
+  ---
+  duration_ms: 0.817606
+  type: 'test'
+  ...
+# Subtest: normalization and classification
+ok 5 - normalization and classification
+  ---
+  duration_ms: 0.94708
+  type: 'test'
+  ...
+# Subtest: import handles notes, dedupes canonical URLs and ignores emails
+ok 6 - import handles notes, dedupes canonical URLs and ignores emails
+  ---
+  duration_ms: 9.655961
+  type: 'test'
+  ...
+# Subtest: reimport preserves suppression and existing action history
+ok 7 - reimport preserves suppression and existing action history
+  ---
+  duration_ms: 16.392876
+  type: 'test'
+  ...
+# Subtest: ranking prioritizes target company and excludes ambiguous contacts
+ok 8 - ranking prioritizes target company and excludes ambiguous contacts
+  ---
+  duration_ms: 4.700115
+  type: 'test'
+  ...
+# Subtest: queue stable and no duplicate pending contacts on regeneration
+ok 9 - queue stable and no duplicate pending contacts on regeneration
+  ---
+  duration_ms: 1.810805
+  type: 'test'
+  ...
+# Subtest: copy/open do not mark sent; send confirms once
+ok 10 - copy/open do not mark sent; send confirms once
+  ---
+  duration_ms: 2.699758
+  type: 'test'
+  ...
+# Subtest: suppression prevents further recommendations
+ok 11 - suppression prevents further recommendations
+  ---
+  duration_ms: 5.042264
+  type: 'test'
+  ...
+# Subtest: one follow-up and reply closes pending follow-up
+ok 12 - one follow-up and reply closes pending follow-up
+  ---
+  duration_ms: 8.227014
+  type: 'test'
+  ...
+# Subtest: expired or invalid URLs and revisions cannot be bundled as valid payloads
+ok 13 - expired or invalid URLs and revisions cannot be bundled as valid payloads
+  ---
+  duration_ms: 3.432609
+  type: 'test'
+  ...
+# Subtest: extension result import is idempotent and preserves final draft
+ok 14 - extension result import is idempotent and preserves final draft
+  ---
+  duration_ms: 7.662654
+  type: 'test'
+  ...
+# Subtest: historical opportunities not marked live by import
+ok 15 - historical opportunities not marked live by import
+  ---
+  duration_ms: 6.223061
+  type: 'test'
+  ...
+# Subtest: backup validates generated workspace and rejects duplicate IDs
+ok 16 - backup validates generated workspace and rejects duplicate IDs
+  ---
+  duration_ms: 2.959835
+  type: 'test'
+  ...
+# Subtest: 10k synthetic contacts ranking and queue cap
+ok 17 - 10k synthetic contacts ranking and queue cap
+  ---
+  duration_ms: 84.073321
+  type: 'test'
+  ...
+# Subtest: malformed ZIP rejected
+ok 18 - malformed ZIP rejected
+  ---
+  duration_ms: 0.534255
+  type: 'test'
+  ...
+# Subtest: user-supplied archive: counts, idempotence and no emails
+ok 19 - user-supplied archive: counts, idempotence and no emails
+  ---
+  duration_ms: 502.849488
+  type: 'test'
+  ...
+# Subtest: meridian 3D mesh is closed, finite, with unit normals and sparse scarlet accent
+ok 20 - meridian 3D mesh is closed, finite, with unit normals and sparse scarlet accent
+  ---
+  duration_ms: 16.608798
+  type: 'test'
+  ...
+# Subtest: mesh projection is finite and depth-ordered at responsive sizes and pointer rotations
+ok 21 - mesh projection is finite and depth-ordered at responsive sizes and pointer rotations
+  ---
+  duration_ms: 126.525741
+  type: 'test'
+  ...
+# Subtest: encoded traversal, slash and control characters cannot become profile slugs
+ok 22 - encoded traversal, slash and control characters cannot become profile slugs
+  ---
+  duration_ms: 1.693631
+  type: 'test'
+  ...
+# Subtest: forged companion event using an existing web event ID rejected atomically
+ok 23 - forged companion event using an existing web event ID rejected atomically
+  ---
+  duration_ms: 21.56902
+  type: 'test'
+  ...
+# Subtest: replayed event with modified reviewed text is rejected
+ok 24 - replayed event with modified reviewed text is rejected
+  ---
+  duration_ms: 3.20488
+  type: 'test'
+  ...
+# Subtest: out-of-order companion events fail atomically
+ok 25 - out-of-order companion events fail atomically
+  ---
+  duration_ms: 2.420963
+  type: 'test'
+  ...
+# Subtest: one-hour issue lifetime is enforced, even when locally forged
+ok 26 - one-hour issue lifetime is enforced, even when locally forged
+  ---
+  duration_ms: 1.86826
+  type: 'test'
+  ...
+# Subtest: checked-out queue rejects direct suppress and outcome changes
+ok 27 - checked-out queue rejects direct suppress and outcome changes
+  ---
+  duration_ms: 1.389127
+  type: 'test'
+  ...
+# Subtest: backup rejects duplicate profile identities and noncanonical aliases
+ok 28 - backup rejects duplicate profile identities and noncanonical aliases
+  ---
+  duration_ms: 2.316888
+  type: 'test'
+  ...
+# Subtest: job batch validation does not partially add malformed rows
+ok 29 - job batch validation does not partially add malformed rows
+  ---
+  duration_ms: 1.223952
+  type: 'test'
+  ...
+# Subtest: future verified timestamps cannot earn live job ranking evidence
+ok 30 - future verified timestamps cannot earn live job ranking evidence
+  ---
+  duration_ms: 1.634923
+  type: 'test'
+  ...
+# Subtest: malformed CSV random inputs are bounded and never cause arbitrary types
+ok 31 - malformed CSV random inputs are bounded and never cause arbitrary types
+  ---
+  duration_ms: 8.25105
+  type: 'test'
+  ...
+# Subtest: extension source has no LinkedIn host permissions, content scripts or network access
+ok 32 - extension source has no LinkedIn host permissions, content scripts or network access
+  ---
+  duration_ms: 9.220312
+  type: 'test'
+  ...
+# Subtest: companion state accepts valid events and rejects corrupted or post-terminal events
+ok 33 - companion state accepts valid events and rejects corrupted or post-terminal events
+  ---
+  duration_ms: 1.532651
+  type: 'test'
+  ...
+# Subtest: companion state rejects unissued drafts, blank sent drafts and unknown revisions
+ok 34 - companion state rejects unissued drafts, blank sent drafts and unknown revisions
+  ---
+  duration_ms: 1.664918
+  type: 'test'
+  ...
+# Subtest: A01 daily quota is shared across sessions
+ok 35 - A01 daily quota is shared across sessions
+  ---
+  duration_ms: 29.488657
+  type: 'test'
+  ...
+# Subtest: A01 existing queue cannot bypass lowered budget
+ok 36 - A01 existing queue cannot bypass lowered budget
+  ---
+  duration_ms: 1.393293
+  type: 'test'
+  ...
+# Subtest: A02 snoozed draft remains snoozed after edit; cannot copy or send early
+ok 37 - A02 snoozed draft remains snoozed after edit; cannot copy or send early
+  ---
+  duration_ms: 1.920558
+  type: 'test'
+  ...
+# Subtest: A03 malformed results rejected atomically
+ok 38 - A03 malformed results rejected atomically
+  ---
+  duration_ms: 3.491246
+  type: 'test'
+  ...
+# Subtest: A03 conflict rejects entire result batch
+ok 39 - A03 conflict rejects entire result batch
+  ---
+  duration_ms: 2.468834
+  type: 'test'
+  ...
+# Subtest: A04 companion reviewed text retained
+ok 40 - A04 companion reviewed text retained
+  ---
+  duration_ms: 1.295388
+  type: 'test'
+  ...
+# Subtest: A05 exclusive lease blocks a second queue, edit and export until return
+ok 41 - A05 exclusive lease blocks a second queue, edit and export until return
+  ---
+  duration_ms: 2.060767
+  type: 'test'
+  ...
+# Subtest: A05 rejects mismatched issue and expired events
+ok 42 - A05 rejects mismatched issue and expired events
+  ---
+  duration_ms: 1.866398
+  type: 'test'
+  ...
+# Subtest: A06 malformed quotes, oversized quoted field and duplicate headers rejected
+ok 43 - A06 malformed quotes, oversized quoted field and duplicate headers rejected
+  ---
+  duration_ms: 490.844435
+  type: 'test'
+  ...
+# Subtest: A07 mixed demo backup and malformed event rejected
+ok 44 - A07 mixed demo backup and malformed event rejected
+  ---
+  duration_ms: 4.230126
+  type: 'test'
+  ...
+# Subtest: A09 unchanged imports retain first observation; reconsider skipped contact
+ok 45 - A09 unchanged imports retain first observation; reconsider skipped contact
+  ---
+  duration_ms: 3.338638
+  type: 'test'
+  ...
+# Subtest: A11 exact imported reply closes sent action; unresolved sender not inferred
+ok 46 - A11 exact imported reply closes sent action; unresolved sender not inferred
+  ---
+  duration_ms: 20.735599
+  type: 'test'
+  ...
+# Subtest: Expired offline issue does not silently release the workspace
+ok 47 - Expired offline issue does not silently release the workspace
+  ---
+  duration_ms: 13.398616
+  type: 'test'
+  ...
+# Subtest: localhost server assets, CSP, default AI disabled and CSRF protection
+ok 48 - localhost server assets, CSP, default AI disabled and CSRF protection
+  ---
+  duration_ms: 218.709513
+  type: 'test'
+  ...
+# Subtest: A10 malformed AI cap fails closed at startup
+ok 49 - A10 malformed AI cap fails closed at startup
+  ---
+  duration_ms: 87.145845
+  type: 'test'
+  ...
+1..49
+# tests 49
+# suites 0
+# pass 49
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1077.056312
