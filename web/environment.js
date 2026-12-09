@@ -64,8 +64,6 @@ function shadeFog(densityField, lightField, output) {
       const right = Math.min(width - 1 - x, 2) * 4;
       const slopeX = fog[a - left] - fog[a + right];
       const slopeY = fog[a - up] - fog[a + down];
-      // A cool overhead source gives the billows shape even away from the ribbon.
-      const sky = clamp((.45 * slopeX - slopeY) / 52, -1, 1);
       const lightX = light[a + right] - light[a - left];
       const lightY = light[a + down] - light[a - up];
       const horizontal = Math.abs(lightX);
@@ -81,12 +79,11 @@ function shadeFog(densityField, lightField, output) {
       const transmission = 1 - .68 * clamp((cover - .3 * density) / 110, 0, 1);
       const incident = light[a] / 255;
       const scatter = clamp(incident * transmission * (.92 + 2.65 * rim - .44 * lee), 0, .86);
-      const ambient = clamp((.80 + sky * .39 - .21 * lee * incident) * (1 - density / 700), .28, 1.2);
+      const shadow = 1 - .32 * lee * incident;
 
-      for (let channel = 0; channel < 3; channel++) {
-        const cool = fog[i + channel] * ambient + Math.max(0, sky) * (4 + 8 * channel);
-        result[i + channel] = cool * (1 - scatter) + light[i + channel] * scatter;
-      }
+      result[i] = fog[i] * shadow * (1 - scatter) + 255 * scatter;
+      result[i + 1] = fog[i + 1] * shadow * (1 - scatter) + 10 * scatter;
+      result[i + 2] = fog[i + 2] * shadow * (1 - scatter) + 27 * scatter;
       result[a] = density * (1 + .9 * scatter);
     }
   }
@@ -95,15 +92,16 @@ function shadeFog(densityField, lightField, output) {
 function createRibbonAtmosphere(cloudSource, invalidate) {
   const mask = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const bloom = document.createElement('canvas').getContext('2d');
+  const redLight = document.createElement('canvas').getContext('2d');
   const clouds = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const cloudField = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const scatter = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  if (!mask || !bloom || !clouds || !cloudField || !scatter) return () => {};
+  if (!mask || !bloom || !redLight || !clouds || !cloudField || !scatter) return () => {};
 
   const texture = new Image();
   let cloudReady = false;
   let cloudsMeasured = false;
-  let litFog;
+  let litFog, redPixels;
   texture.addEventListener('load', () => {
     cloudReady = true;
     invalidate();
@@ -152,11 +150,17 @@ function createRibbonAtmosphere(cloudSource, invalidate) {
     const w = Math.max(1, Math.round(width * .28));
     const h = Math.max(1, Math.round(height * .28));
     if (mask.canvas.width !== w || mask.canvas.height !== h || (cloudReady && !cloudsMeasured)) {
-      for (const layer of [mask, bloom, clouds, cloudField, scatter]) {
+      for (const layer of [mask, bloom, redLight, clouds, cloudField, scatter]) {
         layer.canvas.width = w;
         layer.canvas.height = h;
       }
       litFog = cloudField.createImageData(w, h);
+      redPixels = redLight.createImageData(w, h);
+      for (let i = 0; i < redPixels.data.length; i += 4) {
+        redPixels.data[i] = 255;
+        redPixels.data[i + 1] = 10;
+        redPixels.data[i + 2] = 27;
+      }
       if (cloudReady) measureClouds(w, h);
     }
 
@@ -165,6 +169,7 @@ function createRibbonAtmosphere(cloudSource, invalidate) {
     mask.drawImage(ctx.canvas, 0, 0, w, h);
     const image = mask.getImageData(0, 0, w, h);
     const pixels = image.data;
+    const redOnly = redPixels.data;
     for (let i = 0; i < pixels.length; i += 4) {
       const red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2];
       const warmth = red - Math.max(green, blue);
@@ -174,7 +179,9 @@ function createRibbonAtmosphere(cloudSource, invalidate) {
         pixels[i + 1] = 3 + green * .10;
         pixels[i + 2] = 16 + blue * .15;
         pixels[i + 3] *= emission;
+        redOnly[i + 3] = pixels[i + 3];
       } else {
+        redOnly[i + 3] = 0;
         const emission = .56 * clamp((blue - 181) / 64, 0, 1) * clamp((green - red - 49) / 36, 0, 1);
         pixels[i] = 89;
         pixels[i + 1] = 179;
@@ -197,13 +204,15 @@ function createRibbonAtmosphere(cloudSource, invalidate) {
     ctx.drawImage(bloom.canvas, 0, 0, width, height);
     if (cloudsMeasured) {
       paintCloudField(w, h, time);
+      // Keep the blue bevel bloom on the ribbon, and scatter only the red emission through the fog.
+      redLight.putImageData(redPixels, 0, 0);
       scatter.globalCompositeOperation = 'copy';
-      scatter.filter = 'blur(2.8px)';
-      scatter.drawImage(bloom.canvas, 0, 0);
+      scatter.filter = 'blur(3.4px)';
+      scatter.drawImage(redLight.canvas, 0, 0);
       scatter.globalCompositeOperation = 'lighter';
       scatter.globalAlpha = .72;
-      scatter.filter = 'blur(7px)';
-      scatter.drawImage(bloom.canvas, 0, 0);
+      scatter.filter = 'blur(8px)';
+      scatter.drawImage(redLight.canvas, 0, 0);
       scatter.globalAlpha = 1;
       shadeFog(cloudField.getImageData(0, 0, w, h), scatter.getImageData(0, 0, w, h), litFog);
       cloudField.putImageData(litFog, 0, 0);
@@ -212,7 +221,7 @@ function createRibbonAtmosphere(cloudSource, invalidate) {
       // A fraction of the direct light transmits through the front fog.
       ctx.globalCompositeOperation = 'screen';
       ctx.globalAlpha = .30;
-      ctx.drawImage(bloom.canvas, 0, 0, width, height);
+      ctx.drawImage(redLight.canvas, 0, 0, width, height);
     }
     ctx.restore();
   };
