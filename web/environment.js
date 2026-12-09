@@ -1,7 +1,7 @@
 import { clamp, geometry, projectScene } from './scene-geometry.js';
 
 const fullTurn = Math.PI * 2;
-const rotationSpeed = .13;
+const rotationSpeed = .115;
 const frameInterval = 1000 / 30;
 
 function rgb(color) {
